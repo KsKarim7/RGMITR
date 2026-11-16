@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Restricted data and everything derived from it.
+# MIMIC-CXR is distributed under the PhysioNet credentialed data use agreement: images, report text,
+# and files built from them (index, usable pairs, split lists, box visualisations) must not be published.
+/archive/
+/data/
+/outputs/
+
+# Third-party code and weights (see README, "What is not in this repository")
+/rgrg-main/
+*.pt
+*.pth
+
+# Papers
+*.pdf
+
+# Editor and local tool settings
+.vscode/
+.idea/
+.claude/
+.DS_Store
