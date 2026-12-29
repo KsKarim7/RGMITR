@@ -59,6 +59,22 @@ Developed and tested on Windows 11 with an NVIDIA RTX 4090.
 
 On a machine without CUDA 12.8, change the index in `pyproject.toml` before `uv sync`.
 
+## Get the official data (MIMIC-CXR-JPG, in progress)
+
+Needs credentialed PhysioNet access to MIMIC-CXR-JPG 2.1.0, MIMIC-CXR 2.1.0 and Chest ImaGenome 1.0.0, and a file `~/.physionet_netrc` containing `machine physionet.org login <username> password <password>` (never commit it).
+
+```
+uv run python scripts/physionet_fetch.py access          # all three projects should return HTTP 200
+uv run python scripts/physionet_fetch.py meta            # metadata + official split CSVs
+uv run python scripts/physionet_fetch.py imagenome       # Chest ImaGenome split CSVs
+uv run python scripts/download_official.py select        # selection_v1: 50% of train + 500 clean patients, 2,000 validate, 5,000 test
+uv run python scripts/download_official.py extras        # reports zip + CheXpert labels
+uv run python scripts/download_official.py download      # resumable; validate and test first; about 7 days by direct download
+uv run python scripts/download_official.py status
+```
+
+Images are stored resized (long side 768 px) under `data/physionet/images_768/`. The official-format reader in `build_index.py` that turns them into the index is not written yet (`docs/design_decisions.md` G7).
+
 ## Build the data
 
 Run these once, in order, after `archive/` is in place.
@@ -184,6 +200,7 @@ dove_cxr/
 scripts/section9_checks.py    diagnostics behind docs/data_report.md §7
 scripts/physionet_fetch.py    credentialed PhysioNet downloads (metadata, Chest ImaGenome splits, verification subset)
 scripts/compare_storage_variants.py  image unit + RGRG on Kaggle vs official vs resized copies (data_report §8)
+scripts/download_official.py  select the leakage-free working set and download it resized to 768 px (resumable)
 tests/                        43 tests
 docs/
   data_report.md              what the archive, the RGRG repo and the environment actually contain

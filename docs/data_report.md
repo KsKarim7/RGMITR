@@ -450,3 +450,15 @@ All outputs were finite in every variant.
 2. The Kaggle squash costs about 0.9 detected regions per image on these images, mostly the costophrenic angles.
 3. Originals still detect 24.7 regions per image, against 28.79 reported by RGRG's authors. The squash explains only part of the gap in §2.5; the remainder is still unexplained.
 4. Resized copies with a long side of 768 px reproduce the originals almost exactly and need about 0.111 MiB per image, about 24 GiB for 218,139 images.
+
+### 8.5 Working-set selection `selection_v1` (`scripts/download_official.py select`, defaults)
+
+| Split | Patients | Studies | PA / AP |
+|---|---|---|---|
+| train | 22,566 (22,066 drawn from 44,133 Chest ImaGenome train patients + 500 clean) | 77,035 | 30,007 / 47,028 |
+| validate | 905 | 2,000 | 932 / 1,068 |
+| test | 2,237 | 5,001 | 2,389 / 2,612 |
+
+Checks run on the selection: re-running gives a byte-identical file; no patient is in two splits; no validate/test patient has more than 5 studies; the 10% train selection is a subset of the 50% one, and validate and test are identical across train fractions. Report filtering (studies with neither findings nor impression) happens later, when the index is built, so the final pair counts will be a few percent lower.
+
+A trial download of 16 validate images passed the SHA-256 check; median original size 2974 × 2544, median stored size 768 × 656. Measured throughput stays at about 0.25 MiB/s with 4 parallel requests, so the 84,036 images (about 140 GiB before resizing, about 9 GiB stored) take about 7 days by direct download.
