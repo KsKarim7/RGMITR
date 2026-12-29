@@ -11,12 +11,15 @@ The paper has no public code, so the model is reimplemented from the equations.
 | Phase | Scope | State |
 | --- | --- | --- |
 | Section 0 | Data and environment exploration | Done. Findings in `docs/data_report.md` |
-| Phase 1 | Image unit: index, dual preprocessing, MSV encoder, RoI encoder, Eq. (1)–(2), IFA Eq. (17)–(22), pooling Eq. (29) | Done. 43 tests pass |
-| Split artifact | Train/validate/test as a replaceable file | Done. Current split is `provisional_v1` |
-| Feature caching | Spec §6: cache frozen-encoder outputs | **Not started** (optional). The forward pass already accepts cached features |
-| Phase 2 | Text side: GloVe + BiGRU, DTGA, IGA, loss, training, evaluation | **Not started** |
+| Phase 1 | Image unit: index, dual preprocessing, MSV encoder, RoI encoder, Eq. (1)–(2), IFA Eq. (17)–(22), pooling Eq. (29) | Done. 43 tests passed on the Kaggle data (2026-12-21). Also verified on official MIMIC-CXR-JPG images (`docs/data_report.md` §8) |
+| Split artifact | Train/validate/test as a replaceable file | Done. Current split is `provisional_v1`; to be replaced by the Chest ImaGenome split (`docs/design_decisions.md` G5) |
+| Dataset migration | Replace the Kaggle archive with official MIMIC-CXR-JPG 2.1.0 + MIMIC-CXR 2.1.0 reports | **In progress.** Access granted and subset verified; full download and the official-format reader in `build_index.py` not started. See `docs/design_decisions.md` §G |
+| Feature caching | Spec §6: cache frozen-encoder outputs | **Not started**. Required by Phase 2. The forward pass already accepts cached features |
+| Phase 2 | Text side, spec v2 `DOVE_CXR_PHASE2_TEXT.md` (BioWordVec 200-d + BiGRU, gated attention, DTGA, IGA, ROAM). Loss and training moved to Phase 3 | **Step 2A started**: BioWordVec file downloaded; no code yet. It replaces the earlier GloVe plan |
 
 Nothing has been trained yet. There are no retrieval results.
+
+> **Local data state (2026-12-29):** the Kaggle `archive/` has been deleted while the migration is in progress. `data/` is still the Kaggle-built index, so tests that read real images fail until `data/` is rebuilt from the official images.
 
 ## What is not in this repository
 
@@ -24,7 +27,8 @@ These are required to run the project but are deliberately not committed (see `.
 
 | Path | What it is | Why it is not here | How to get it |
 | --- | --- | --- | --- |
-| `archive/` | MIMIC-CXR images and reports: `archive/official_data_iccv_final/files/p10…p19/…` plus `archive/mimic_cxr_aug_train.csv` and `archive/mimic_cxr_aug_validate.csv` | MIMIC-CXR is under the PhysioNet credentialed data use agreement and must not be redistributed | A Kaggle repackaging of MIMIC-CXR-JPG. Its layout is documented in `docs/data_report.md` §1 |
+| `archive/` | MIMIC-CXR images and reports: `archive/official_data_iccv_final/files/p10…p19/…` plus `archive/mimic_cxr_aug_train.csv` and `archive/mimic_cxr_aug_validate.csv` | MIMIC-CXR is under the PhysioNet credentialed data use agreement and must not be redistributed | A Kaggle repackaging of MIMIC-CXR-JPG. Its layout is documented in `docs/data_report.md` §1. Being replaced by the official PhysioNet release (see Status) |
+| `data/physionet/`, `data/physionet_subset/` | Official metadata, split and Chest ImaGenome split CSVs; the 256-image verification subset | Restricted data | `scripts/physionet_fetch.py` (credentials in `~/.physionet_netrc`, never committed) |
 | `data/` | Everything built from the archive: usable pairs, split file, index | Derived from restricted data; fully reproducible | Commands under [Build the data](#build-the-data) |
 | `outputs/` | RGRG box visualisations on real X-rays | Patient images | Written by the test suite |
 | `rgrg-main/` | RGRG source code | Third-party code (MIT) | Download [github.com/ttanida/rgrg](https://github.com/ttanida/rgrg) and unpack it as `rgrg-main/` |
@@ -164,6 +168,7 @@ The forward dict holds `M_v, F_M, R_v, F_R, F_M_prime, F_R_prime, S_MR, S_MR_log
 
 ```
 DOVE_CXR_PHASE1_IMAGE.md      the implementation spec; §9 overrides earlier sections where they conflict
+DOVE_CXR_PHASE2_TEXT.md       the Phase 2 (v2) text-side spec: BioWordVec, BiGRU, gated attention, DTGA, IGA, ROAM
 pyproject.toml, uv.lock       environment
 dove_cxr/
   config.py                   Paths, DataConfig (split), VisualConfig (model), the 29 region names
@@ -177,6 +182,8 @@ dove_cxr/
     visual_unit.py            Eq. (1), (2), (17)–(22), (29)
   viz.py                      draws RGRG boxes in original-image coordinates
 scripts/section9_checks.py    diagnostics behind docs/data_report.md §7
+scripts/physionet_fetch.py    credentialed PhysioNet downloads (metadata, Chest ImaGenome splits, verification subset)
+scripts/compare_storage_variants.py  image unit + RGRG on Kaggle vs official vs resized copies (data_report §8)
 tests/                        43 tests
 docs/
   data_report.md              what the archive, the RGRG repo and the environment actually contain

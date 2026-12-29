@@ -381,3 +381,72 @@ Built with `uv run python -m dove_cxr.data.build_index`; counters are in `data/i
 | test | 876 | 3,034 | **1,918** | 126 | 1,005 / 913 | 2 |
 
 Section coverage of the final pairs: both sections in 82,294 train / 476 validate / 1,251 test; findings only in 18,003 / 72 / 219; impression only in 39,956 / 183 / 448. No patient appears in two splits.
+
+---
+
+## 8. Official MIMIC-CXR-JPG 2.1.0 (PhysioNet): access and subset verification
+
+Date: 2026-12-21 to 2026-12-29. Credentialed PhysioNet access was obtained, with the aim of replacing the Kaggle archive. All figures are aggregates; nothing in this section identifies a patient, study or image.
+
+### 8.1 Access and downloads
+
+| Project | Access | Downloaded so far (git-ignored, under `data/physionet/`) |
+|---|---|---|
+| MIMIC-CXR-JPG 2.1.0 | granted (HTTP 200) | `mimic-cxr-2.0.0-metadata.csv.gz` (16,546,905 bytes), `mimic-cxr-2.0.0-split.csv.gz` (12,198,758 bytes) |
+| MIMIC-CXR 2.1.0 (reports) | granted | nothing yet |
+| Chest ImaGenome 1.0.0 | granted | `silver_dataset/splits/` `train.csv`, `valid.csv`, `test.csv`, `images_to_avoid.csv` |
+
+Downloads use `scripts/physionet_fetch.py`. Direct download throughput was measured at 0.22 MiB/s with 4 parallel requests and 0.33 MiB/s with 16, the latter with HTTP 502 errors.
+
+### 8.2 Official metadata (`mimic-cxr-2.0.0-metadata.csv.gz`)
+
+| | Count |
+|---|---|
+| Images | 377,110 |
+| Studies / patients | 227,835 / 65,379 |
+| View positions | AP 147,173; PA 96,161; LATERAL 82,853; LL 35,133; missing 15,769; PA LLD 4 |
+| Frontal (AP or PA) images | 243,334 |
+| Studies with at least one frontal image | 218,139 |
+| Median original size (rows × columns) | 3050 × 2544 |
+| Official split (images) | train 368,960; validate 2,991; test 5,159 |
+
+The Kaggle archive gave 144,493 usable pairs; the official data has 218,139 studies with a frontal image before report filtering.
+
+### 8.3 Chest ImaGenome split files
+
+| File | Rows (images) | Patients | Columns |
+|---|---|---|---|
+| `train.csv` | 166,521 | 44,133 | `subject_id, study_id, dicom_id, path, ViewPosition` (+ an unnamed index column) |
+| `valid.csv` | 23,953 | 6,274 | same |
+| `test.csv` | 47,393 | 12,538 | same |
+| `images_to_avoid.csv` | 3,821 | 500 | `subject_id, study_id, dicom_id, path, ViewPosition` |
+
+The files carry `subject_id`, so `python -m dove_cxr.data.splits --source imagenome` can read them without changes.
+
+### 8.4 Subset verification: the same 256 images stored four ways
+
+The 256 images are the validate rows with `eval_keep` drawn by `default_rng(0)` from the Kaggle-built index. Each variant ran through the unchanged `VisualUnit` (frozen xrv ResNet-50, frozen RGRG detector). Reproduce with `uv run python scripts/compare_storage_variants.py`.
+
+| Variant | Regions detected per image (of 29) | Median H × W | MiB per image |
+|---|---|---|---|
+| A: Kaggle copy (squashed 512×512) | 23.82 (std 2.21, min 13) | 512 × 512 | 0.061 |
+| B: official original | 24.69 (std 2.00, min 15) | 2791 × 2544 | 1.696 |
+| C: B resized, long side 768, aspect kept, JPEG q95 | 24.71 (std 2.03, min 14) | 768 × 659 | 0.111 |
+| D: B resized, long side 1024, aspect kept, JPEG q95 | 24.71 (std 1.97, min 15) | 1024 × 879 | 0.192 |
+
+Detection rate per region, A → B (changes ≥ 0.05): right costophrenic angle 0.27 → 0.52; left costophrenic angle 0.16 → 0.32; cavoatrial junction 0.21 → 0.30; right atrium 0.70 → 0.78; left hilar structures 0.87 → 0.93.
+
+| Agreement with B | Detection mask | Mean cos(V_MR) |
+|---|---|---|
+| A: Kaggle | 0.9335 | 0.9943 |
+| C: long side 768 | 0.9972 | 0.9998 |
+| D: long side 1024 | 0.9978 | 0.9990 |
+
+All outputs were finite in every variant.
+
+**Findings**
+
+1. The Phase 1 image unit and the RGRG detector run on official MIMIC-CXR-JPG images without code changes.
+2. The Kaggle squash costs about 0.9 detected regions per image on these images, mostly the costophrenic angles.
+3. Originals still detect 24.7 regions per image, against 28.79 reported by RGRG's authors. The squash explains only part of the gap in §2.5; the remainder is still unexplained.
+4. Resized copies with a long side of 768 px reproduce the originals almost exactly and need about 0.111 MiB per image, about 24 GiB for 218,139 images.

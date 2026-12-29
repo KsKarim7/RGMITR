@@ -113,3 +113,18 @@ With the ImaGenome split, test holds patients RGRG never trained on, and the pro
 
 - Spec §6 (feature caching) is optional and is not implemented. The forward pass already accepts cached features (C4).
 - Nothing from the text side (GloVe/BiGRU, DTGA, IGA, loss) is implemented. `VisualUnit.forward` exposes `F_R`, `V_R`, `V_M` and `V_MR`, which is everything Phase 2 needs from the image side.
+
+## G. Dataset migration to official MIMIC-CXR-JPG (in progress)
+
+Evidence for every item is in `docs/data_report.md` §8.
+
+| # | Topic | Decision | Status | Why |
+|---|---|---|---|---|
+| G1 | Image source | Replace the Kaggle repackaging with official MIMIC-CXR-JPG 2.1.0; reports from MIMIC-CXR 2.1.0 | Decided, not implemented | Removes the squash, the 30% missing patients and the missing official test split. The Kaggle archive has been deleted locally |
+| G2 | Verification before migration | Same 256 validate images, four storage variants, unchanged model | Done | The image unit and RGRG work on official images; originals detect 0.9 more regions per image |
+| G3 | Storage format | Resized copies with aspect ratio kept, not originals | Decided | Originals need about 360 GiB; both frozen encoders resize to 512 anyway |
+| G4 | Resize size | Long side 768 px, `INTER_AREA`, JPEG quality 95 | Recommended, awaiting confirmation | Detection-mask agreement 0.9972 and mean cos(V_MR) 0.9998 with the originals at 0.111 MiB per image (about 24 GiB in total). Long side 1024 agrees no better and is 73% larger |
+| G5 | Split | Chest ImaGenome split (`--source imagenome`) | Decided, not implemented | RGRG's detector was trained on Chest ImaGenome's train split only, so this split keeps RoI-encoder leakage out of validate and test and retires `provisional_v1` |
+| G6 | `images_to_avoid.csv` (3,821 images, 500 patients) | Exclude these patients | Proposed, awaiting confirmation | Keeps our splits comparable with RGRG's. What the file represents has not been verified |
+| G7 | Data pipeline | Add an official-format reader to `build_index.py` (metadata CSV, per-study report files with section extraction) and point `Paths.image_root` to the new images | Approved, not implemented | `build_index.py` parses the Kaggle CSV format. Model files stay unchanged |
+| G8 | Download route | Not decided | Open | Direct PhysioNet download runs at about 0.2–0.3 MiB/s (about 17 days for the originals). Cloud access through PhysioNet's Google Cloud or AWS options is to be checked |
